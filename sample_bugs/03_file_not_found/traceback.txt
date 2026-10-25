@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "sample_bugs/03_file_not_found/load_config.py", line 20, in <module>
+    initialize_app()
+  File "sample_bugs/03_file_not_found/load_config.py", line 15, in initialize_app
+    config_data = load_settings(settings_file)
+  File "sample_bugs/03_file_not_found/load_config.py", line 9, in load_settings
+    with open(path, "r", encoding="utf-8") as file:
+FileNotFoundError: [Errno 2] No such file or directory: 'config/production_settings.json'

@@ -1,0 +1,3 @@
+# TraceLens AI - Runtime Dependencies
+google-genai>=2.33.0
+pydantic>=2.0.0

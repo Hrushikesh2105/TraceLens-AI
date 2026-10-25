@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "sample_bugs/05_type_error/format_price.py", line 18, in <module>
+    checkout()
+  File "sample_bugs/05_type_error/format_price.py", line 13, in checkout
+    final_amount = calculate_total_price(item_price, tax_input)
+  File "sample_bugs/05_type_error/format_price.py", line 6, in calculate_total_price
+    total = price + tax_rate_str
+TypeError: unsupported operand type(s) for +: 'float' and 'str'

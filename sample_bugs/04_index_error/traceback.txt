@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "sample_bugs/04_index_error/queue_manager.py", line 18, in <module>
+    process_queue()
+  File "sample_bugs/04_index_error/queue_manager.py", line 13, in process_queue
+    primary, secondary = get_first_and_last_items(pending_tasks)
+  File "sample_bugs/04_index_error/queue_manager.py", line 7, in get_first_and_last_items
+    second_item = items[1]
+IndexError: list index out of range

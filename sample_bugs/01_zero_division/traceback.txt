@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "sample_bugs/01_zero_division/calculate_average.py", line 18, in <module>
+    main()
+  File "sample_bugs/01_zero_division/calculate_average.py", line 13, in main
+    average = calculate_average(scores)
+  File "sample_bugs/01_zero_division/calculate_average.py", line 8, in calculate_average
+    return total / count
+ZeroDivisionError: division by zero

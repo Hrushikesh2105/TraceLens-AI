@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "sample_bugs/02_key_error/user_profile.py", line 19, in <module>
+    display_profile()
+  File "sample_bugs/02_key_error/user_profile.py", line 14, in display_profile
+    email = get_user_email(profile)
+  File "sample_bugs/02_key_error/user_profile.py", line 6, in get_user_email
+    return user_data["email"].lower()
+KeyError: 'email'
