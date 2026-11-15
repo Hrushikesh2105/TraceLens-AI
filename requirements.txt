@@ -1,3 +1,12 @@
-# TraceLens AI - Runtime Dependencies
+# TraceLens AI - Dependencies
+#
+# CORE ENGINE & DASHBOARD:
+# Zero third-party dependencies required! The entire static analysis, multi-file
+# AST inspection, secret scanning, dependency graph, student pedagogy, fix preview,
+# sandbox runner, HTTP server, and web dashboard run entirely on the Python 3.11+
+# standard library.
+#
+# OPTIONAL EXTENSIONS:
+# Required only if using the optional Google Gemini AI traceback reasoning engine:
 google-genai>=2.33.0
 pydantic>=2.0.0

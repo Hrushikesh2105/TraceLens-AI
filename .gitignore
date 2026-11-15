@@ -73,3 +73,10 @@ Desktop.ini
 
 # Logs and runtime artifacts
 *.log
+
+# TraceLens AI uploads, workspace caches, and temporary files
+workspace_uploads/
+*.bak
+*.tmp
+*.zip
+.system_generated/

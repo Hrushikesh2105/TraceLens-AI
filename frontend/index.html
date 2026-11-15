@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TraceLens AI - Student-Focused Intelligent Debugging Dashboard</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div id="app" class="app-layout">
+        <!-- Top Navigation Bar -->
+        <header class="top-nav">
+            <div class="nav-left">
+                <div class="brand">
+                    <span class="brand-icon">🔍</span>
+                    <span class="brand-title">TraceLens AI</span>
+                    <span class="brand-badge">Learning Mode</span>
+                </div>
+                <div class="project-pill" id="project-indicator" style="display: none;">
+                    <span class="project-icon">📦</span>
+                    <span id="project-name" class="project-name">Project</span>
+                </div>
+            </div>
+
+            <div class="nav-right">
+                <div class="server-status" id="server-status-pill">
+                    <span class="status-dot status-checking" id="status-dot"></span>
+                    <span class="status-text" id="status-text">Checking server...</span>
+                </div>
+
+                <div class="nav-actions">
+                    <label for="zip-file-input" class="btn btn-primary" id="upload-btn">
+                        <span>📤 Upload Project (.zip)</span>
+                        <input type="file" id="zip-file-input" accept=".zip" style="display: none;">
+                    </label>
+                    <button class="btn btn-secondary" id="reset-session-btn" style="display: none;">
+                        <span>✖ Close Project</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Body: Sidebar + Content Area -->
+        <div class="app-body">
+            <!-- Sidebar -->
+            <aside class="sidebar">
+                <nav class="sidebar-nav">
+                    <button class="nav-item active" data-tab="findings" id="nav-findings">
+                        <span class="nav-icon">⚠️</span>
+                        <span class="nav-label">Code Findings</span>
+                        <span class="nav-count" id="nav-findings-count">0</span>
+                    </button>
+                    <button class="nav-item" data-tab="files" id="nav-files">
+                        <span class="nav-icon">📁</span>
+                        <span class="nav-label">File Explorer</span>
+                    </button>
+                    <button class="nav-item" data-tab="graph" id="nav-graph">
+                        <span class="nav-icon">🕸️</span>
+                        <span class="nav-label">Dependencies</span>
+                        <span class="nav-count nav-count-alert" id="nav-cycle-count" style="display: none;">0</span>
+                    </button>
+                    <button class="nav-item" data-tab="glossary" id="nav-glossary">
+                        <span class="nav-icon">📖</span>
+                        <span class="nav-label">Python Glossary</span>
+                    </button>
+                </nav>
+
+                <!-- Project Files Mini-Tree in Sidebar -->
+                <div class="sidebar-section file-tree-section" id="sidebar-file-section" style="display: none;">
+                    <div class="sidebar-section-header">
+                        <span>PROJECT FILES</span>
+                        <span class="file-count-badge" id="sidebar-file-count">0</span>
+                    </div>
+                    <div class="file-tree-container" id="sidebar-file-tree">
+                        <!-- Populated dynamically via DOM -->
+                    </div>
+                </div>
+
+                <div class="sidebar-footer">
+                    <div class="sidebar-security-note">
+                        <span class="security-icon">🛡️</span>
+                        <span>Zero-Execution Static AST Inspection</span>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Main Content Area -->
+            <main class="main-content">
+                <!-- Welcome / Empty State (shown before upload) -->
+                <section class="view-panel welcome-panel" id="welcome-panel">
+                    <div class="dropzone" id="upload-dropzone">
+                        <div class="dropzone-icon">📥</div>
+                        <h2>Drop your Python project archive here</h2>
+                        <p class="dropzone-subtitle">or click the upload button to select a <code>.zip</code> file (up to 10 MB)</p>
+                        <button class="btn btn-primary dropzone-btn" onclick="document.getElementById('zip-file-input').click()">
+                            Browse Files
+                        </button>
+                        <div class="dropzone-features">
+                            <div class="feature-item">
+                                <span class="feat-icon">⚡</span>
+                                <div>
+                                    <strong>AST Multi-File Scanner</strong>
+                                    <p>Finds unused imports, mutable defaults, bare excepts, and logic defects without executing code.</p>
+                                </div>
+                            </div>
+                            <div class="feature-item">
+                                <span class="feat-icon">🔐</span>
+                                <div>
+                                    <strong>Secret Leak Scanner</strong>
+                                    <p>Detects and redacts credentials, API keys, and sensitive tokens automatically.</p>
+                                </div>
+                            </div>
+                            <div class="feature-item">
+                                <span class="feat-icon">🎓</span>
+                                <div>
+                                    <strong>Pedagogy Engine</strong>
+                                    <p>Beginner, Intermediate, and Advanced explanations tailored for student learning.</p>
+                                </div>
+                            </div>
+                            <div class="feature-item">
+                                <span class="feat-icon">🔄</span>
+                                <div>
+                                    <strong>Dependency & Cycle Explorer</strong>
+                                    <p>Visualizes file relationships and pinpoints circular imports.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Loading State Overlay -->
+                <div class="loading-overlay" id="loading-overlay" style="display: none;">
+                    <div class="spinner"></div>
+                    <h3 id="loading-title">Analyzing Project...</h3>
+                    <p id="loading-detail">Extracting files, scanning secrets, and parsing AST structures...</p>
+                </div>
+
+                <!-- Active Project Dashboard (shown when project loaded) -->
+                <div class="dashboard-container" id="dashboard-container" style="display: none;">
+                    <!-- Statistics Cards Banner -->
+                    <section class="stats-row" id="stats-row">
+                        <div class="stat-card" id="stat-files">
+                            <span class="stat-icon">📄</span>
+                            <div class="stat-content">
+                                <span class="stat-value" id="val-total-files">0</span>
+                                <span class="stat-label">Files Scanned</span>
+                            </div>
+                        </div>
+                        <div class="stat-card stat-error" id="stat-errors">
+                            <span class="stat-icon">❌</span>
+                            <div class="stat-content">
+                                <span class="stat-value" id="val-errors">0</span>
+                                <span class="stat-label">Definite Errors</span>
+                            </div>
+                        </div>
+                        <div class="stat-card stat-warning" id="stat-warnings">
+                            <span class="stat-icon">⚠️</span>
+                            <div class="stat-content">
+                                <span class="stat-value" id="val-warnings">0</span>
+                                <span class="stat-label">Warnings</span>
+                            </div>
+                        </div>
+                        <div class="stat-card stat-secrets" id="stat-secrets">
+                            <span class="stat-icon">🔑</span>
+                            <div class="stat-content">
+                                <span class="stat-value" id="val-secrets">0</span>
+                                <span class="stat-label">Secrets Detected</span>
+                            </div>
+                        </div>
+                        <div class="stat-card stat-cycles" id="stat-cycles">
+                            <span class="stat-icon">🔄</span>
+                            <div class="stat-content">
+                                <span class="stat-value" id="val-cycles">0</span>
+                                <span class="stat-label">Circular Imports</span>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- TAB 1: Code Findings View -->
+                    <section class="view-panel" id="view-findings">
+                        <!-- Filters Toolbar -->
+                        <div class="toolbar">
+                            <div class="search-box">
+                                <span class="search-icon">🔍</span>
+                                <input type="text" id="filter-search" placeholder="Search findings, rules, files..." autocomplete="off">
+                            </div>
+                            <div class="filter-controls">
+                                <select id="filter-severity" class="select-control">
+                                    <option value="all">All Severities</option>
+                                    <option value="error">Errors Only</option>
+                                    <option value="warning">Warnings Only</option>
+                                </select>
+                                <select id="filter-rule" class="select-control">
+                                    <option value="all">All Rule Types</option>
+                                </select>
+                                <select id="filter-file" class="select-control">
+                                    <option value="all">All Files</option>
+                                </select>
+                            </div>
+                            <div class="toolbar-info">
+                                <span id="filtered-count-text">Showing all findings</span>
+                            </div>
+                        </div>
+
+                        <!-- Findings Split Pane (List on Left, Detail on Right) -->
+                        <div class="split-pane">
+                            <!-- Left: Findings Master List -->
+                            <div class="findings-pane">
+                                <div class="findings-list" id="findings-list">
+                                    <!-- Populated dynamically via DOM -->
+                                </div>
+                            </div>
+
+                            <!-- Right: Finding Detail & Pedagogy Pane -->
+                            <div class="detail-pane" id="finding-detail-pane">
+                                <div class="empty-detail-placeholder" id="empty-detail-placeholder">
+                                    <div class="placeholder-icon">👈</div>
+                                    <p>Select an issue from the list to view pedagogical explanations, code context, and smart fixes.</p>
+                                </div>
+                                <div class="finding-detail-card" id="finding-detail-card" style="display: none;">
+                                    <!-- Populated dynamically via DOM -->
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- TAB 2: File Explorer & Code Viewer View -->
+                    <section class="view-panel" id="view-files" style="display: none;">
+                        <div class="file-viewer-header">
+                            <div class="file-viewer-path">
+                                <span class="icon">📄</span>
+                                <span id="active-file-path">No file selected</span>
+                            </div>
+                            <div class="file-viewer-actions">
+                                <span class="file-status-badge" id="active-file-status">Ready</span>
+                            </div>
+                        </div>
+                        <div class="code-viewer-container" id="code-viewer-container">
+                            <pre class="code-viewer" id="code-viewer"><code id="code-content">Select a file from the explorer on the left to inspect its source code.</code></pre>
+                        </div>
+                    </section>
+
+                    <!-- TAB 3: Dependency Graph View -->
+                    <section class="view-panel" id="view-graph" style="display: none;">
+                        <div class="graph-header">
+                            <h2>Project Import Relationships & Cycles</h2>
+                            <p class="section-desc">Static analysis of absolute and relative imports across project modules.</p>
+                        </div>
+
+                        <!-- Circular imports warning banner -->
+                        <div class="cycle-alert-banner" id="cycle-alert-banner" style="display: none;">
+                            <div class="alert-icon">⚠️</div>
+                            <div class="alert-content">
+                                <h3>Circular Import Detected</h3>
+                                <p id="cycle-alert-message">One or more circular dependency cycles were found. These can cause <code>ImportError</code> or <code>AttributeError</code> at runtime.</p>
+                                <div class="cycle-badges-list" id="cycle-badges-list"></div>
+                            </div>
+                        </div>
+
+                        <div class="dependency-graph-grid" id="dependency-graph-grid">
+                            <!-- Populated dynamically via DOM -->
+                        </div>
+                    </section>
+
+                    <!-- TAB 4: Python Glossary View -->
+                    <section class="view-panel" id="view-glossary" style="display: none;">
+                        <div class="glossary-header">
+                            <h2>Python Terminology Glossary</h2>
+                            <p class="section-desc">Essential Python concepts simplified for students.</p>
+                            <input type="text" id="glossary-search" placeholder="Search terms (e.g. scope, mutable, ast)..." class="glossary-search-input">
+                        </div>
+                        <div class="glossary-grid" id="glossary-grid">
+                            <!-- Populated dynamically via DOM -->
+                        </div>
+                    </section>
+                </div>
+            </main>
+        </div>
+
+        <!-- Fix Application Confirmation Modal -->
+        <div class="modal-overlay" id="confirm-modal" style="display: none;">
+            <div class="modal-card">
+                <div class="modal-header">
+                    <h3 id="confirm-modal-title">Confirm Code Fix Application</h3>
+                    <button class="modal-close-btn" id="confirm-modal-close" aria-label="Close">&times;</button>
+                </div>
+                <div class="modal-body" id="confirm-modal-body">
+                    <p class="modal-desc">You are about to apply an automated fix to the following source file:</p>
+                    <div class="modal-file-pill" id="confirm-modal-file"></div>
+                    <div class="modal-diff-summary" id="confirm-modal-summary"></div>
+                    <div class="modal-backup-notice">
+                        <span class="notice-icon">🛡️</span>
+                        <span>A verified backup copy (<code>.bak</code>) will be created automatically. You can roll back this fix at any time.</span>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" id="confirm-modal-cancel">Cancel</button>
+                    <button class="btn btn-primary" id="confirm-modal-proceed">Confirm & Apply Fix</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Concept Glossary Quick Lookup Modal -->
+        <div class="modal-overlay" id="glossary-modal" style="display: none;">
+            <div class="modal-card">
+                <div class="modal-header">
+                    <h3 id="glossary-modal-title">Python Concept</h3>
+                    <button class="modal-close-btn" id="glossary-modal-close" aria-label="Close">&times;</button>
+                </div>
+                <div class="modal-body" id="glossary-modal-body">
+                    <div class="glossary-term-title" id="glossary-modal-term"></div>
+                    <p class="glossary-term-def" id="glossary-modal-def"></p>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" id="glossary-modal-dismiss">Close</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Global Toast Notifications Container -->
+        <div class="toast-container" id="toast-container"></div>
+    </div>
+
+    <!-- Frontend Application Logic -->
+    <script src="/js/app.js"></script>
+</body>
+</html>
