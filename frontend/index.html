@@ -11,13 +11,38 @@
         <!-- Top Navigation Bar -->
         <header class="top-nav">
             <div class="nav-left">
+                <button
+                    type="button"
+                    class="mobile-nav-toggle"
+                    id="mobile-nav-toggle"
+                    aria-label="Toggle navigation sidebar"
+                    aria-expanded="false"
+                >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="3" y1="6" x2="21" y2="6"></line>
+                        <line x1="3" y1="12" x2="21" y2="12"></line>
+                        <line x1="3" y1="18" x2="21" y2="18"></line>
+                    </svg>
+                </button>
+
                 <div class="brand">
-                    <span class="brand-icon">🔍</span>
+                    <span class="brand-icon" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="11" cy="11" r="7"></circle>
+                            <path d="M21 21l-4.35-4.35"></path>
+                        </svg>
+                    </span>
                     <span class="brand-title">TraceLens AI</span>
                     <span class="brand-badge">Learning Mode</span>
                 </div>
                 <div class="project-pill" id="project-indicator" style="display: none;">
-                    <span class="project-icon">📦</span>
+                    <span class="project-icon" aria-hidden="true">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                            <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                            <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                        </svg>
+                    </span>
                     <span id="project-name" class="project-name">Project</span>
                 </div>
             </div>
@@ -29,12 +54,21 @@
                 </div>
 
                 <div class="nav-actions">
-                    <label for="zip-file-input" class="btn btn-primary" id="upload-btn">
-                        <span>📤 Upload Project (.zip)</span>
+                    <label for="zip-file-input" class="btn btn-primary" id="upload-btn" tabindex="0">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                        <span>Upload Project (.zip)</span>
                         <input type="file" id="zip-file-input" accept=".zip" style="display: none;">
                     </label>
-                    <button class="btn btn-secondary" id="reset-session-btn" style="display: none;">
-                        <span>✖ Close Project</span>
+                    <button type="button" class="btn btn-secondary" id="reset-session-btn" style="display: none;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                        <span>Close Project</span>
                     </button>
                 </div>
             </div>
@@ -42,25 +76,50 @@
 
         <!-- Main Body: Sidebar + Content Area -->
         <div class="app-body">
+            <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
             <!-- Sidebar -->
-            <aside class="sidebar">
+            <aside class="sidebar" id="app-sidebar" aria-label="Workspace navigation">
                 <nav class="sidebar-nav">
-                    <button class="nav-item active" data-tab="findings" id="nav-findings">
-                        <span class="nav-icon">⚠️</span>
+                    <button type="button" class="nav-item active" data-tab="findings" id="nav-findings">
+                        <span class="nav-icon" aria-hidden="true">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                                <line x1="12" y1="9" x2="12" y2="13"></line>
+                                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                            </svg>
+                        </span>
                         <span class="nav-label">Code Findings</span>
                         <span class="nav-count" id="nav-findings-count">0</span>
                     </button>
-                    <button class="nav-item" data-tab="files" id="nav-files">
-                        <span class="nav-icon">📁</span>
+                    <button type="button" class="nav-item" data-tab="files" id="nav-files">
+                        <span class="nav-icon" aria-hidden="true">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                            </svg>
+                        </span>
                         <span class="nav-label">File Explorer</span>
                     </button>
-                    <button class="nav-item" data-tab="graph" id="nav-graph">
-                        <span class="nav-icon">🕸️</span>
+                    <button type="button" class="nav-item" data-tab="graph" id="nav-graph">
+                        <span class="nav-icon" aria-hidden="true">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="18" cy="5" r="3"></circle>
+                                <circle cx="6" cy="12" r="3"></circle>
+                                <circle cx="18" cy="19" r="3"></circle>
+                                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                                <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                            </svg>
+                        </span>
                         <span class="nav-label">Dependencies</span>
                         <span class="nav-count nav-count-alert" id="nav-cycle-count" style="display: none;">0</span>
                     </button>
-                    <button class="nav-item" data-tab="glossary" id="nav-glossary">
-                        <span class="nav-icon">📖</span>
+                    <button type="button" class="nav-item" data-tab="glossary" id="nav-glossary">
+                        <span class="nav-icon" aria-hidden="true">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+                            </svg>
+                        </span>
                         <span class="nav-label">Python Glossary</span>
                     </button>
                 </nav>
@@ -71,14 +130,19 @@
                         <span>PROJECT FILES</span>
                         <span class="file-count-badge" id="sidebar-file-count">0</span>
                     </div>
-                    <div class="file-tree-container" id="sidebar-file-tree">
+                    <div class="file-tree-container" id="sidebar-file-tree" role="tree">
                         <!-- Populated dynamically via DOM -->
                     </div>
                 </div>
 
                 <div class="sidebar-footer">
                     <div class="sidebar-security-note">
-                        <span class="security-icon">🛡️</span>
+                        <span class="security-icon" aria-hidden="true">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                                <path d="M9 12l2 2 4-4"></path>
+                            </svg>
+                        </span>
                         <span>Zero-Execution Static AST Inspection</span>
                     </div>
                 </div>
@@ -88,39 +152,68 @@
             <main class="main-content">
                 <!-- Welcome / Empty State (shown before upload) -->
                 <section class="view-panel welcome-panel" id="welcome-panel">
-                    <div class="dropzone" id="upload-dropzone">
-                        <div class="dropzone-icon">📥</div>
+                    <div class="dropzone" id="upload-dropzone" tabindex="0" aria-label="Upload Python project ZIP archive">
+                        <div class="dropzone-icon" aria-hidden="true">
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="17 8 12 3 7 8"></polyline>
+                                <line x1="12" y1="3" x2="12" y2="15"></line>
+                            </svg>
+                        </div>
                         <h2>Drop your Python project archive here</h2>
-                        <p class="dropzone-subtitle">or click the upload button to select a <code>.zip</code> file (up to 10 MB)</p>
-                        <button class="btn btn-primary dropzone-btn" onclick="document.getElementById('zip-file-input').click()">
+                        <p class="dropzone-subtitle">or click the upload button to select a <code>.zip</code> file (up to 10 MB, 200 files max)</p>
+                        <button type="button" class="btn btn-primary dropzone-btn" id="dropzone-browse-btn">
                             Browse Files
                         </button>
                         <div class="dropzone-features">
                             <div class="feature-item">
-                                <span class="feat-icon">⚡</span>
+                                <span class="feat-icon feat-blue" aria-hidden="true">
+                                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                        <polyline points="16 18 22 12 16 6"></polyline>
+                                        <polyline points="8 6 2 12 8 18"></polyline>
+                                    </svg>
+                                </span>
                                 <div>
                                     <strong>AST Multi-File Scanner</strong>
                                     <p>Finds unused imports, mutable defaults, bare excepts, and logic defects without executing code.</p>
                                 </div>
                             </div>
                             <div class="feature-item">
-                                <span class="feat-icon">🔐</span>
+                                <span class="feat-icon feat-amber" aria-hidden="true">
+                                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                                    </svg>
+                                </span>
                                 <div>
                                     <strong>Secret Leak Scanner</strong>
                                     <p>Detects and redacts credentials, API keys, and sensitive tokens automatically.</p>
                                 </div>
                             </div>
                             <div class="feature-item">
-                                <span class="feat-icon">🎓</span>
+                                <span class="feat-icon feat-green" aria-hidden="true">
+                                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
+                                        <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
+                                    </svg>
+                                </span>
                                 <div>
                                     <strong>Pedagogy Engine</strong>
                                     <p>Beginner, Intermediate, and Advanced explanations tailored for student learning.</p>
                                 </div>
                             </div>
                             <div class="feature-item">
-                                <span class="feat-icon">🔄</span>
+                                <span class="feat-icon feat-purple" aria-hidden="true">
+                                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                        <circle cx="18" cy="5" r="3"></circle>
+                                        <circle cx="6" cy="12" r="3"></circle>
+                                        <circle cx="18" cy="19" r="3"></circle>
+                                        <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                                        <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                                    </svg>
+                                </span>
                                 <div>
-                                    <strong>Dependency & Cycle Explorer</strong>
+                                    <strong>Dependency &amp; Cycle Explorer</strong>
                                     <p>Visualizes file relationships and pinpoints circular imports.</p>
                                 </div>
                             </div>
@@ -129,51 +222,98 @@
                 </section>
 
                 <!-- Loading State Overlay -->
-                <div class="loading-overlay" id="loading-overlay" style="display: none;">
-                    <div class="spinner"></div>
-                    <h3 id="loading-title">Analyzing Project...</h3>
-                    <p id="loading-detail">Extracting files, scanning secrets, and parsing AST structures...</p>
+                <div class="loading-overlay" id="loading-overlay" style="display: none;" aria-live="polite" aria-busy="true">
+                    <div class="loading-box">
+                        <div class="spinner"></div>
+                        <h3 id="loading-title">Analyzing Project...</h3>
+                        <p id="loading-detail">Extracting files, scanning secrets, and parsing AST structures...</p>
+                        <div class="upload-progress-track">
+                            <div class="upload-progress-bar" id="upload-progress-bar" style="width: 15%;"></div>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Active Project Dashboard (shown when project loaded) -->
                 <div class="dashboard-container" id="dashboard-container" style="display: none;">
                     <!-- Statistics Cards Banner -->
                     <section class="stats-row" id="stats-row">
-                        <div class="stat-card" id="stat-files">
-                            <span class="stat-icon">📄</span>
+                        <button type="button" class="stat-card stat-files" id="stat-files" title="Open File Explorer">
+                            <span class="stat-icon" aria-hidden="true">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                    <polyline points="14 2 14 8 20 8"></polyline>
+                                </svg>
+                            </span>
                             <div class="stat-content">
                                 <span class="stat-value" id="val-total-files">0</span>
                                 <span class="stat-label">Files Scanned</span>
                             </div>
-                        </div>
-                        <div class="stat-card stat-error" id="stat-errors">
-                            <span class="stat-icon">❌</span>
+                        </button>
+                        <button type="button" class="stat-card stat-error" id="stat-errors" title="Filter definite errors">
+                            <span class="stat-icon" aria-hidden="true">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <line x1="15" y1="9" x2="9" y2="15"></line>
+                                    <line x1="9" y1="9" x2="15" y2="15"></line>
+                                </svg>
+                            </span>
                             <div class="stat-content">
                                 <span class="stat-value" id="val-errors">0</span>
                                 <span class="stat-label">Definite Errors</span>
                             </div>
-                        </div>
-                        <div class="stat-card stat-warning" id="stat-warnings">
-                            <span class="stat-icon">⚠️</span>
+                        </button>
+                        <button type="button" class="stat-card stat-warning" id="stat-warnings" title="Filter warnings">
+                            <span class="stat-icon" aria-hidden="true">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                                    <line x1="12" y1="9" x2="12" y2="13"></line>
+                                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                                </svg>
+                            </span>
                             <div class="stat-content">
                                 <span class="stat-value" id="val-warnings">0</span>
                                 <span class="stat-label">Warnings</span>
                             </div>
-                        </div>
-                        <div class="stat-card stat-secrets" id="stat-secrets">
-                            <span class="stat-icon">🔑</span>
+                        </button>
+                        <button type="button" class="stat-card stat-secrets" id="stat-secrets" title="Inspect secret scan summary">
+                            <span class="stat-icon" aria-hidden="true">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path>
+                                </svg>
+                            </span>
                             <div class="stat-content">
                                 <span class="stat-value" id="val-secrets">0</span>
                                 <span class="stat-label">Secrets Detected</span>
                             </div>
-                        </div>
-                        <div class="stat-card stat-cycles" id="stat-cycles">
-                            <span class="stat-icon">🔄</span>
+                        </button>
+                        <button type="button" class="stat-card stat-cycles" id="stat-cycles" title="View dependency graph &amp; circular imports">
+                            <span class="stat-icon" aria-hidden="true">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="23 4 23 10 17 10"></polyline>
+                                    <polyline points="1 20 1 14 7 14"></polyline>
+                                    <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                                </svg>
+                            </span>
                             <div class="stat-content">
                                 <span class="stat-value" id="val-cycles">0</span>
                                 <span class="stat-label">Circular Imports</span>
                             </div>
+                        </button>
+                    </section>
+
+                    <!-- Secret Findings Alert Banner (shown only when secrets are flagged; masked values only) -->
+                    <section class="secret-alert-banner" id="secret-alert-banner" style="display: none;">
+                        <div class="secret-alert-header">
+                            <div class="secret-alert-title">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                                </svg>
+                                <span>Secret Scan Alert &mdash; Values Masked for Safety</span>
+                            </div>
+                            <span class="badge badge-warning" id="secret-banner-badge">0 found</span>
                         </div>
+                        <div class="secret-findings-list" id="secret-findings-list"></div>
                     </section>
 
                     <!-- TAB 1: Code Findings View -->
@@ -181,21 +321,28 @@
                         <!-- Filters Toolbar -->
                         <div class="toolbar">
                             <div class="search-box">
-                                <span class="search-icon">🔍</span>
-                                <input type="text" id="filter-search" placeholder="Search findings, rules, files..." autocomplete="off">
+                                <span class="search-icon" aria-hidden="true">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                        <circle cx="11" cy="11" r="8"></circle>
+                                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                                    </svg>
+                                </span>
+                                <input type="text" id="filter-search" placeholder="Search findings, rules, files..." autocomplete="off" aria-label="Search findings">
+                                <button type="button" class="search-clear-btn" id="filter-search-clear" style="display: none;" aria-label="Clear search">&times;</button>
                             </div>
                             <div class="filter-controls">
-                                <select id="filter-severity" class="select-control">
+                                <select id="filter-severity" class="select-control" aria-label="Filter by severity">
                                     <option value="all">All Severities</option>
                                     <option value="error">Errors Only</option>
                                     <option value="warning">Warnings Only</option>
                                 </select>
-                                <select id="filter-rule" class="select-control">
+                                <select id="filter-rule" class="select-control" aria-label="Filter by rule type">
                                     <option value="all">All Rule Types</option>
                                 </select>
-                                <select id="filter-file" class="select-control">
+                                <select id="filter-file" class="select-control" aria-label="Filter by file">
                                     <option value="all">All Files</option>
                                 </select>
+                                <button type="button" class="btn btn-secondary btn-xs" id="btn-reset-filters" style="display: none;">Reset</button>
                             </div>
                             <div class="toolbar-info">
                                 <span id="filtered-count-text">Showing all findings</span>
@@ -206,7 +353,7 @@
                         <div class="split-pane">
                             <!-- Left: Findings Master List -->
                             <div class="findings-pane">
-                                <div class="findings-list" id="findings-list">
+                                <div class="findings-list" id="findings-list" role="listbox" aria-label="Code findings">
                                     <!-- Populated dynamically via DOM -->
                                 </div>
                             </div>
@@ -214,7 +361,11 @@
                             <!-- Right: Finding Detail & Pedagogy Pane -->
                             <div class="detail-pane" id="finding-detail-pane">
                                 <div class="empty-detail-placeholder" id="empty-detail-placeholder">
-                                    <div class="placeholder-icon">👈</div>
+                                    <div class="placeholder-icon" aria-hidden="true">
+                                        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                                            <polyline points="15 18 9 12 15 6"></polyline>
+                                        </svg>
+                                    </div>
                                     <p>Select an issue from the list to view pedagogical explanations, code context, and smart fixes.</p>
                                 </div>
                                 <div class="finding-detail-card" id="finding-detail-card" style="display: none;">
@@ -228,10 +379,19 @@
                     <section class="view-panel" id="view-files" style="display: none;">
                         <div class="file-viewer-header">
                             <div class="file-viewer-path">
-                                <span class="icon">📄</span>
+                                <span class="icon" aria-hidden="true">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                        <polyline points="14 2 14 8 20 8"></polyline>
+                                    </svg>
+                                </span>
                                 <span id="active-file-path">No file selected</span>
                             </div>
                             <div class="file-viewer-actions">
+                                <span class="file-meta-pill" id="active-file-lines" style="display: none;">0 lines</span>
+                                <button type="button" class="btn btn-secondary btn-xs" id="copy-file-btn" style="display: none;" title="Copy file contents">
+                                    Copy
+                                </button>
                                 <span class="file-status-badge" id="active-file-status">Ready</span>
                             </div>
                         </div>
@@ -243,13 +403,30 @@
                     <!-- TAB 3: Dependency Graph View -->
                     <section class="view-panel" id="view-graph" style="display: none;">
                         <div class="graph-header">
-                            <h2>Project Import Relationships & Cycles</h2>
-                            <p class="section-desc">Static analysis of absolute and relative imports across project modules.</p>
+                            <div>
+                                <h2>Project Import Relationships &amp; Cycles</h2>
+                                <p class="section-desc">Static analysis of absolute and relative imports across project modules.</p>
+                            </div>
+                            <div class="search-box section-search-box">
+                                <span class="search-icon" aria-hidden="true">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                        <circle cx="11" cy="11" r="8"></circle>
+                                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                                    </svg>
+                                </span>
+                                <input type="text" id="graph-search" placeholder="Filter modules..." autocomplete="off" aria-label="Filter dependency modules">
+                            </div>
                         </div>
 
                         <!-- Circular imports warning banner -->
                         <div class="cycle-alert-banner" id="cycle-alert-banner" style="display: none;">
-                            <div class="alert-icon">⚠️</div>
+                            <div class="alert-icon" aria-hidden="true">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                                    <line x1="12" y1="9" x2="12" y2="13"></line>
+                                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                                </svg>
+                            </div>
                             <div class="alert-content">
                                 <h3>Circular Import Detected</h3>
                                 <p id="cycle-alert-message">One or more circular dependency cycles were found. These can cause <code>ImportError</code> or <code>AttributeError</code> at runtime.</p>
@@ -267,7 +444,7 @@
                         <div class="glossary-header">
                             <h2>Python Terminology Glossary</h2>
                             <p class="section-desc">Essential Python concepts simplified for students.</p>
-                            <input type="text" id="glossary-search" placeholder="Search terms (e.g. scope, mutable, ast)..." class="glossary-search-input">
+                            <input type="text" id="glossary-search" placeholder="Search terms (e.g. scope, mutable, ast)..." class="glossary-search-input" autocomplete="off" aria-label="Search glossary terms">
                         </div>
                         <div class="glossary-grid" id="glossary-grid">
                             <!-- Populated dynamically via DOM -->
@@ -278,47 +455,52 @@
         </div>
 
         <!-- Fix Application Confirmation Modal -->
-        <div class="modal-overlay" id="confirm-modal" style="display: none;">
+        <div class="modal-overlay" id="confirm-modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
             <div class="modal-card">
                 <div class="modal-header">
                     <h3 id="confirm-modal-title">Confirm Code Fix Application</h3>
-                    <button class="modal-close-btn" id="confirm-modal-close" aria-label="Close">&times;</button>
+                    <button type="button" class="modal-close-btn" id="confirm-modal-close" aria-label="Close">&times;</button>
                 </div>
                 <div class="modal-body" id="confirm-modal-body">
                     <p class="modal-desc">You are about to apply an automated fix to the following source file:</p>
                     <div class="modal-file-pill" id="confirm-modal-file"></div>
                     <div class="modal-diff-summary" id="confirm-modal-summary"></div>
                     <div class="modal-backup-notice">
-                        <span class="notice-icon">🛡️</span>
+                        <span class="notice-icon" aria-hidden="true">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                                <path d="M9 12l2 2 4-4"></path>
+                            </svg>
+                        </span>
                         <span>A verified backup copy (<code>.bak</code>) will be created automatically. You can roll back this fix at any time.</span>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button class="btn btn-secondary" id="confirm-modal-cancel">Cancel</button>
-                    <button class="btn btn-primary" id="confirm-modal-proceed">Confirm & Apply Fix</button>
+                    <button type="button" class="btn btn-secondary" id="confirm-modal-cancel">Cancel</button>
+                    <button type="button" class="btn btn-primary" id="confirm-modal-proceed">Confirm &amp; Apply Fix</button>
                 </div>
             </div>
         </div>
 
         <!-- Concept Glossary Quick Lookup Modal -->
-        <div class="modal-overlay" id="glossary-modal" style="display: none;">
+        <div class="modal-overlay" id="glossary-modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="glossary-modal-title">
             <div class="modal-card">
                 <div class="modal-header">
                     <h3 id="glossary-modal-title">Python Concept</h3>
-                    <button class="modal-close-btn" id="glossary-modal-close" aria-label="Close">&times;</button>
+                    <button type="button" class="modal-close-btn" id="glossary-modal-close" aria-label="Close">&times;</button>
                 </div>
                 <div class="modal-body" id="glossary-modal-body">
                     <div class="glossary-term-title" id="glossary-modal-term"></div>
                     <p class="glossary-term-def" id="glossary-modal-def"></p>
                 </div>
                 <div class="modal-footer">
-                    <button class="btn btn-secondary" id="glossary-modal-dismiss">Close</button>
+                    <button type="button" class="btn btn-secondary" id="glossary-modal-dismiss">Close</button>
                 </div>
             </div>
         </div>
 
         <!-- Global Toast Notifications Container -->
-        <div class="toast-container" id="toast-container"></div>
+        <div class="toast-container" id="toast-container" aria-live="polite"></div>
     </div>
 
     <!-- Frontend Application Logic -->

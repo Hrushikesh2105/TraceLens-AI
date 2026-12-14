@@ -24,6 +24,8 @@ from pathlib import Path
 import re
 from typing import Any
 
+from backend.secret_scanner import redact_secrets
+
 
 @dataclass(frozen=True)
 class FixProposal:
@@ -43,11 +45,35 @@ class FixProposal:
     is_valid_syntax: bool
     suggested_full_code: str | None = None
 
-    def to_dict(self) -> dict[str, Any]:
-        """Serialize proposal to JSON-compatible dictionary."""
+    def to_dict(self, *, include_full_code: bool = False) -> dict[str, Any]:
+        """Serialize proposal to a JSON-compatible, secret-safe dictionary.
+
+        Omits ``suggested_full_code`` by default so unmasked credentials elsewhere
+        in a file cannot leak via API payloads or logs, and redacts any secrets
+        present in displayed code snippets or diffs.
+        """
         d = asdict(self)
-        # Exclude internal suggested_full_code from public presentation if preferred,
-        # but keep it in dict for serialization/persistence.
+        for field_name in (
+            "original_code",
+            "suggested_code",
+            "diff",
+            "reason",
+            "risks",
+            "manual_review_note",
+        ):
+            val = d.get(field_name)
+            if isinstance(val, str) and val:
+                sanitized, _ = redact_secrets(val, file_name=self.file_path)
+                d[field_name] = sanitized
+
+        if include_full_code:
+            full_val = d.get("suggested_full_code")
+            if isinstance(full_val, str) and full_val:
+                d["suggested_full_code"], _ = redact_secrets(
+                    full_val, file_name=self.file_path
+                )
+        else:
+            d.pop("suggested_full_code", None)
         return d
 
 

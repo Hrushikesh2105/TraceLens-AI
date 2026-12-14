@@ -142,7 +142,7 @@ class TraceLensRequestHandler(http.server.BaseHTTPRequestHandler):
             headers = {
                 "Content-Type": content_type,
                 "Content-Length": str(len(data)),
-                "Cache-Control": "public, max-age=3600",
+                "Cache-Control": "no-cache, must-revalidate",
             }
             self._send_response_tuple(200, headers, data)
         except Exception as exc:

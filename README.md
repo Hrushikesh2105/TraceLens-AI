@@ -1,7 +1,7 @@
 # TraceLens AI
 
 [![Python 3.11](https://img.shields.io/badge/python-3.11.9-blue.svg)](https://www.python.org/downloads/release/python-3119/)
-[![Tests](https://img.shields.io/badge/tests-283%20passed%20%7C%201%20skipped-success.svg)](./tests)
+[![Tests](https://img.shields.io/badge/tests-285%20passed%20%7C%201%20skipped-success.svg)](./tests)
 [![Zero-Dependency Core](https://img.shields.io/badge/core-zero--dependency-brightgreen.svg)](#technologies-used)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Google GenAI](https://img.shields.io/badge/Google%20GenAI-SDK%20v2.33-orange.svg)](https://github.com/googleapis/python-genai)
@@ -110,7 +110,7 @@ TraceLens AI is engineered to bridge the gap between error reporting and genuine
   4. *Safe example (Before & After)*
   5. *How to prevent it*
   6. *Learning takeaway*
-- **Interactive Python Glossary**: Built-in, searchable dictionary of 15+ key programming concepts and clickable concept chips.
+- **Interactive Python Glossary**: Built-in, searchable dictionary of 14 glossary entries and clickable concept chips.
 
 ### 5. Smart Fix Preview, Risk Assessment & Rollback
 - **Side-by-Side Unified Diffs**: Displays exact additions (green) and removals (red) before changes are applied.
@@ -140,13 +140,13 @@ The TraceLens AI web interface is a responsive, dark-themed developer dashboard 
 ├──────────────────┬─────────────────────────────────────────────────────────────────────┤
 │ 📁 Project Files │  📊 Summary: 4 Issues  •  0 Secrets  •  3 Modules  •  1 Cycle       │
 │                  ├─────────────────────────────────────────────────────────────────────┤
-│  ▼ src/          │  Filters: [ All (4) ] [ High (1) ] [ Medium (2) ] [ Low (1) ]       │
+│  ▼ src/          │  Filters: [ All Severities ] [ Errors Only ] [ Warnings Only ]         │
 │    ▶ models/     ├─────────────────────────────────────────────────────────────────────┤
 │    📄 app.py     │  File         Line   Severity   Rule                 Action         │
-│    📄 utils.py   │  app.py       42     HIGH       bare-except          [Inspect]      │
-│  ▼ tests/        │  utils.py     15     MEDIUM     identical-comparison [Inspect]      │
-│    📄 test_app.py│  app.py       8      LOW        unused-import        [Inspect]      │
-│                  │  models.py    78     MEDIUM     missing-return       [Inspect]      │
+│    📄 utils.py   │  app.py       42     ERROR      bare-except          [Inspect]      │
+│  ▼ tests/        │  utils.py     15     WARNING    identical-comparison [Inspect]      │
+│    📄 test_app.py│  app.py       8      WARNING    unused-import        [Inspect]      │
+│                  │  models.py    78     ERROR      missing-return       [Inspect]      │
 └──────────────────┴─────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -169,7 +169,7 @@ The TraceLens AI web interface is a responsive, dark-themed developer dashboard 
 │  [+] 42 | except Exception as exc:                                                     │
 │                                                                                        │
 │  Risk Level: Low  •  Automatic Fix Available                                           │
-│  [ Apply Fix ]    [ Verify in Sandbox ]    [ Rollback ]                                │
+│  [ Review & Apply Safe Fix ]  [ Verify in Sandbox ]  [ Rollback to Backup ]            │
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -252,14 +252,10 @@ TraceLens AI implements strict defense-in-depth security controls across every l
 
 ### 1. Launch the Web Dashboard
 
-Start the local development server:
+Start the local development server (binds strictly to `127.0.0.1:8000` by default):
 
 ```powershell
 .\.venv\Scripts\python.exe -m backend.server
-```
-*Or with explicit port and host options:*
-```powershell
-.\.venv\Scripts\python.exe backend/server.py --host 127.0.0.1 --port 8000
 ```
 
 Open your browser at:
@@ -290,16 +286,16 @@ $env:GEMINI_API_KEY = "your-api-key-here"
    - Maps module import relationships and flags circular imports.
 4. **Explore Findings**:
    - Use the **File Tree** to navigate project files.
-   - Filter findings by severity (**High**, **Medium**, **Low**) or rule type.
+   - Filter findings by severity (**All Severities**, **Errors Only**, **Warnings Only**), rule type, or file.
    - Select an issue to inspect its location, line number, and code context.
 5. **Interactive Learning Mode**:
    - Switch between **Beginner**, **Intermediate**, and **Advanced** tabs to understand the defect.
    - Browse key concept chips or search the built-in **Python Glossary**.
 6. **Smart Fix & Verification**:
    - Review the proposed before-and-after unified diff.
-   - Click **"Apply Fix"** to safely patch the source file.
-   - If Docker or Podman is installed, click **"Verify Fix"** to confirm existing test suites pass.
-   - Click **"Rollback"** at any time to restore the original code state.
+   - Click **"Review & Apply Safe Fix"** to preview and safely patch the source file.
+   - If Docker or Podman is installed, click **"Verify in Sandbox"** to confirm existing test suites pass.
+   - Click **"Rollback to Backup"** (or use the applied-fixes rollback bar) to restore the original code state.
 
 ---
 
@@ -345,17 +341,17 @@ TraceLens AI maintains an exhaustive regression test suite covering all modules,
 | `test_main.py` | Diagnostic pipeline orchestration, secret leakage, partial degradation | 11 | 11 Passed |
 | `test_cli.py` | CLI flags, standard input piping, JSON formatting, exit codes | 15 | 15 Passed |
 | `test_sample_bugs.py` | End-to-end verification of 5 demonstration defect categories | 6 | 6 Passed |
-| `test_archive_extractor.py` | ZIP validation, Zip Slip prevention, bomb detection, size limits | 21 | 21 Passed |
+| `test_archive_extractor.py` | ZIP validation, Zip Slip prevention, bomb detection, size limits | 22 | 22 Passed |
 | `test_secret_scanner.py` | High-precision credential patterns, placeholder filters, redaction | 14 | 14 Passed |
-| `test_project_analyzer.py` | Multi-file AST checks, circular imports, graph building | 42 | 42 Passed |
-| `test_pedagogy_engine.py` | 3-tier learning explanations, 6 sections, glossary lookups | 18 | 18 Passed |
-| `test_fix_preview.py` | Unified diffs, atomic file writes, hash verification, rollback | 20 | 20 Passed |
-| `test_sandbox_runner.py` | Container privilege dropping, timeout killing, output limits | 20 | 20 Passed |
+| `test_project_analyzer.py` | Multi-file AST checks, circular imports, graph building | 21 | 21 Passed |
+| `test_pedagogy_engine.py` | 3-tier learning explanations, 6 sections, glossary lookups | 23 | 23 Passed |
+| `test_fix_preview.py` | Unified diffs, atomic file writes, hash verification, rollback | 18 | 18 Passed |
+| `test_sandbox_runner.py` | Container privilege dropping, timeout killing, output limits | 29 | 29 Passed |
 | `test_web_api.py` | REST endpoints, session isolation, CSRF validation, HTTP headers | 23 | 23 Passed |
 | `test_frontend.py` | Static asset serving, zero-innerHTML XSS audit, HTML elements | 8 | 8 Passed |
-| `test_learning_mode_and_fixes.py` | Interactive pedagogy tabs, fix preview flows, concurrency lock | 9 | 9 Passed |
+| `test_learning_mode_and_fixes.py` | Interactive pedagogy tabs, fix preview flows, concurrency lock | 11 | 11 Passed |
 | `test_full_integration_e2e.py` | End-to-end upload -> scan -> pedagogy -> fix -> verify -> delete | 12 | 12 Passed |
-| **Total** | **Comprehensive Platform Test Suite** | **284** | **283 Passed, 1 Skipped** |
+| **Total** | **Comprehensive Platform Test Suite** | **286** | **285 Passed, 1 Skipped, 0 Failures, 0 Errors** |
 
 *\* The single skipped test (`test_symlink_escape_outside_root`) verifies symlink traversal defense; Windows environments skip this test when run without administrative privileges or Developer Mode.*
 

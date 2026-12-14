@@ -40,6 +40,7 @@ from backend.archive_extractor import (
 )
 from backend.fix_preview import (
     FixProposal,
+    _hash_content,
     apply_fix,
     generate_project_fix_proposals,
     rollback_fix,
@@ -55,7 +56,7 @@ from backend.sandbox_runner import (
     IsolatedContainerBackend,
     verify_fix,
 )
-from backend.secret_scanner import scan_project_secrets
+from backend.secret_scanner import redact_secrets, scan_project_secrets
 from backend.session_manager import (
     ProjectSession,
     SessionManager,
@@ -136,6 +137,161 @@ class APIHandler:
         if not token and body_data:
             token = body_data.get("csrf_token")
         return self.session_manager.validate_csrf(session, token)
+
+    @staticmethod
+    def _parse_optional_int(val: Any) -> tuple[int | None, bool]:
+        """Parse an optional integer field; returns (value_or_none, is_valid)."""
+        if val is None or val == "":
+            return None, True
+        if isinstance(val, bool):
+            return None, False
+        try:
+            return int(val), True
+        except (ValueError, TypeError):
+            return None, False
+
+    @staticmethod
+    def _proposal_matches_identity(
+        proposal: FixProposal,
+        *,
+        file_path: str | None = None,
+        rule_id: str | None = None,
+        line_number: int | None = None,
+        original_hash: str | None = None,
+    ) -> bool:
+        """Check whether a FixProposal matches all non-None identity attributes."""
+        if file_path is not None:
+            if proposal.file_path.replace("\\", "/") != file_path.replace("\\", "/"):
+                return False
+        if rule_id is not None and proposal.rule_id != rule_id:
+            return False
+        if line_number is not None and proposal.line_number != line_number:
+            return False
+        if original_hash is not None and proposal.original_hash != original_hash:
+            return False
+        return True
+
+    def _resolve_cached_proposal(
+        self, session: ProjectSession, body_data: dict[str, Any]
+    ) -> tuple[FixProposal | None, int | None, tuple[int, dict[str, str], bytes] | None]:
+        """Resolve an active FixProposal from session cache with identity verification."""
+        proposals_cache = session.proposals_cache or []
+        fp_raw = body_data.get("file_path")
+        fp = str(fp_raw).replace("\\", "/") if fp_raw is not None else None
+        rid = body_data.get("rule_id")
+        ln, ln_valid = self._parse_optional_int(body_data.get("line_number"))
+        if not ln_valid:
+            return None, None, self._error_response(400, "Invalid line_number format.")
+        orig_hash = body_data.get("original_hash")
+
+        if "proposal_index" in body_data and body_data["proposal_index"] is not None:
+            try:
+                idx = int(body_data["proposal_index"])
+            except (ValueError, TypeError):
+                return None, None, self._error_response(400, "Invalid proposal_index format.")
+            if 0 <= idx < len(proposals_cache):
+                candidate = proposals_cache[idx]
+                if (
+                    fp is not None
+                    or rid is not None
+                    or ln is not None
+                    or orig_hash is not None
+                ) and not self._proposal_matches_identity(
+                    candidate,
+                    file_path=fp,
+                    rule_id=rid,
+                    line_number=ln,
+                    original_hash=orig_hash,
+                ):
+                    return (
+                        None,
+                        None,
+                        self._error_response(
+                            409,
+                            "Selected fix proposal is stale or does not match the target finding.",
+                        ),
+                    )
+                return candidate, idx, None
+            return None, None, self._error_response(404, "Matching fix proposal not found.")
+
+        if fp is not None and rid is not None:
+            for idx, candidate in enumerate(proposals_cache):
+                if self._proposal_matches_identity(
+                    candidate,
+                    file_path=fp,
+                    rule_id=rid,
+                    line_number=ln,
+                    original_hash=orig_hash,
+                ):
+                    return candidate, idx, None
+
+        return None, None, self._error_response(404, "Matching fix proposal not found.")
+
+    @staticmethod
+    def _sanitize_analysis_for_response(analysis: dict[str, Any] | None) -> dict[str, Any] | None:
+        """Redact any credentials inside AST finding snippets before API serialization."""
+        if not isinstance(analysis, dict):
+            return analysis
+        sanitized = dict(analysis)
+        raw_findings = analysis.get("findings")
+        if isinstance(raw_findings, list):
+            safe_findings: list[dict[str, Any]] = []
+            for item in raw_findings:
+                if isinstance(item, dict):
+                    copy_item = dict(item)
+                    fname = copy_item.get("file_name")
+                    for field_name in ("code_evidence", "explanation"):
+                        val = copy_item.get(field_name)
+                        if isinstance(val, str) and val:
+                            copy_item[field_name], _ = redact_secrets(val, file_name=fname)
+                    safe_findings.append(copy_item)
+                else:
+                    safe_findings.append(item)
+            sanitized["findings"] = safe_findings
+        return sanitized
+
+    def _serialize_applied_fixes(self, session: ProjectSession) -> list[dict[str, Any]]:
+        """Serialize currently active applied fixes whose verified backup exists on disk."""
+        applied_list: list[dict[str, Any]] = []
+        for prop in session.applied_proposals:
+            if not isinstance(prop, FixProposal):
+                continue
+            resolved = self.session_manager.safe_resolve_path(session, prop.file_path)
+            if not resolved:
+                continue
+            backup_path = resolved.with_suffix(resolved.suffix + ".bak")
+            if not backup_path.exists() or not backup_path.is_file():
+                continue
+            safe_reason = ""
+            if prop.reason:
+                safe_reason, _ = redact_secrets(prop.reason, file_name=prop.file_path)
+            applied_list.append(
+                {
+                    "file_path": prop.file_path.replace("\\", "/"),
+                    "rule_id": prop.rule_id,
+                    "line_number": prop.line_number,
+                    "original_hash": prop.original_hash,
+                    "reason": safe_reason,
+                }
+            )
+        return applied_list
+
+    def _record_applied_proposal(
+        self, session: ProjectSession, proposal: FixProposal, source_index: int | None
+    ) -> None:
+        """Record an applied proposal as the active rollback target for its file."""
+        norm_fp = proposal.file_path.replace("\\", "/")
+        session.applied_proposals = [
+            p
+            for p in session.applied_proposals
+            if not (hasattr(p, "file_path") and p.file_path.replace("\\", "/") == norm_fp)
+        ]
+        session.applied_proposals.append(proposal)
+        applied_map = getattr(session, "_applied_source_indices", None)
+        if not isinstance(applied_map, dict):
+            applied_map = {}
+            setattr(session, "_applied_source_indices", applied_map)
+        applied_map[id(proposal)] = source_index
 
     # -------------------------------------------------------------------------
     # ZIP Payload parsing
@@ -360,8 +516,9 @@ class APIHandler:
                 "total_files": extraction_result.get("total_files", 0),
                 "total_bytes": extraction_result.get("total_bytes", 0),
                 "secrets": secrets_report,
-                "analysis": analysis_report,
+                "analysis": self._sanitize_analysis_for_response(analysis_report),
                 "proposals": [p.to_dict() for p in proposals],
+                "applied_fixes": self._serialize_applied_fixes(session),
             }
             return self._json_response(201, response_data)
 
@@ -401,8 +558,9 @@ class APIHandler:
                     "success": True,
                     "session_id": session.session_id,
                     "secrets": session.secrets_cache,
-                    "analysis": session.analysis_cache,
+                    "analysis": self._sanitize_analysis_for_response(session.analysis_cache),
                     "proposals": proposals_list,
+                    "applied_fixes": self._serialize_applied_fixes(session),
                 },
             )
 
@@ -434,13 +592,15 @@ class APIHandler:
             with open(resolved_file, "r", encoding="utf-8", errors="replace") as f:
                 content = f.read()
 
+            sanitized_content, secret_hits = redact_secrets(content, file_name=rel_path)
             return self._json_response(
                 200,
                 {
                     "success": True,
                     "session_id": session.session_id,
                     "file_path": rel_path.replace("\\", "/"),
-                    "content": content,
+                    "content": sanitized_content,
+                    "secrets_redacted": len(secret_hits) > 0,
                 },
             )
         except Exception as exc:
@@ -468,6 +628,7 @@ class APIHandler:
                     "success": True,
                     "session_id": session.session_id,
                     "proposals": proposals_list,
+                    "applied_fixes": self._serialize_applied_fixes(session),
                 },
             )
 
@@ -501,29 +662,10 @@ class APIHandler:
                     session.project_dir, analysis
                 )
 
-            proposal: FixProposal | None = None
-            if "proposal_index" in body_data:
-                try:
-                    idx = int(body_data["proposal_index"])
-                    if 0 <= idx < len(session.proposals_cache):
-                        proposal = session.proposals_cache[idx]
-                except (ValueError, TypeError):
-                    return self._error_response(400, "Invalid proposal_index format.")
-            elif "file_path" in body_data and "rule_id" in body_data:
-                fp = str(body_data["file_path"]).replace("\\", "/")
-                rid = body_data["rule_id"]
-                ln = body_data.get("line_number")
-                for p in session.proposals_cache:
-                    if (
-                        p.file_path.replace("\\", "/") == fp
-                        and p.rule_id == rid
-                        and (ln is None or p.line_number == ln)
-                    ):
-                        proposal = p
-                        break
-
-            if not proposal:
-                return self._error_response(404, "Matching fix proposal not found.")
+            proposal, resolved_idx, resolve_err = self._resolve_cached_proposal(session, body_data)
+            if resolve_err is not None:
+                return resolve_err
+            assert proposal is not None
 
             if not proposal.can_auto_fix:
                 return self._error_response(
@@ -534,7 +676,7 @@ class APIHandler:
 
             result = apply_fix(proposal, session.project_dir, confirm=True, create_backup=True)
             if result.get("success"):
-                session.applied_proposals.append(proposal)
+                self._record_applied_proposal(session, proposal, resolved_idx)
                 # Refresh analysis and proposals cache
                 session.analysis_cache = analyze_project(session.project_dir)
                 session.proposals_cache = generate_project_fix_proposals(
@@ -545,8 +687,9 @@ class APIHandler:
                     {
                         "success": True,
                         "result": result,
-                        "analysis": session.analysis_cache,
+                        "analysis": self._sanitize_analysis_for_response(session.analysis_cache),
                         "proposals": [p.to_dict() for p in session.proposals_cache],
+                        "applied_fixes": self._serialize_applied_fixes(session),
                     },
                 )
             else:
@@ -558,7 +701,7 @@ class APIHandler:
     def handle_rollback_fix(
         self, session_id: str, headers: dict[str, str], body_bytes: bytes
     ) -> tuple[int, dict[str, str], bytes]:
-        """Rollback an applied fix using the created backup."""
+        """Rollback an applied fix using the verified backup associated with that proposal."""
         session = self.session_manager.get_session(session_id)
         if not session:
             return self._error_response(404, "Session not found or expired.")
@@ -578,48 +721,102 @@ class APIHandler:
                     session.project_dir, analysis
                 )
 
-            proposal: FixProposal | str | None = None
-            if "proposal_index" in body_data:
-                try:
-                    idx = int(body_data["proposal_index"])
-                    if 0 <= idx < len(session.applied_proposals):
-                        proposal = session.applied_proposals[idx]
-                    elif 0 <= idx < len(session.proposals_cache):
-                        proposal = session.proposals_cache[idx]
-                except (ValueError, TypeError):
-                    return self._error_response(400, "Invalid proposal_index format.")
-            elif "file_path" in body_data:
-                fp = str(body_data["file_path"]).replace("\\", "/")
-                rid = body_data.get("rule_id")
-                ln = body_data.get("line_number")
-                for p in session.applied_proposals:
-                    if (
-                        hasattr(p, "file_path")
-                        and p.file_path.replace("\\", "/") == fp
-                        and (rid is None or getattr(p, "rule_id", None) == rid)
-                        and (ln is None or getattr(p, "line_number", None) == ln)
+            fp_raw = body_data.get("file_path")
+            fp = str(fp_raw).replace("\\", "/") if fp_raw is not None else None
+            rid = body_data.get("rule_id")
+            ln, ln_valid = self._parse_optional_int(body_data.get("line_number"))
+            if not ln_valid:
+                return self._error_response(400, "Invalid line_number format.")
+            orig_hash = body_data.get("original_hash")
+
+            proposal: FixProposal | None = None
+            if fp is not None:
+                for p in reversed(session.applied_proposals):
+                    if isinstance(p, FixProposal) and self._proposal_matches_identity(
+                        p,
+                        file_path=fp,
+                        rule_id=rid,
+                        line_number=ln,
+                        original_hash=orig_hash,
                     ):
                         proposal = p
                         break
-                if not proposal and session.proposals_cache:
-                    for p in session.proposals_cache:
-                        if (
-                            p.file_path.replace("\\", "/") == fp
-                            and (rid is None or p.rule_id == rid)
-                            and (ln is None or p.line_number == ln)
-                        ):
-                            proposal = p
-                            break
+
                 if not proposal:
-                    proposal = fp
+                    other_for_file = next(
+                        (
+                            p
+                            for p in reversed(session.applied_proposals)
+                            if isinstance(p, FixProposal)
+                            and p.file_path.replace("\\", "/") == fp
+                        ),
+                        None,
+                    )
+                    if other_for_file is not None:
+                        return self._error_response(
+                            409,
+                            f"Rollback rejected: the active backup for '{fp}' belongs to a different applied fix ({other_for_file.rule_id}).",
+                        )
+                    return self._error_response(
+                        404, "No applied fix matching the selected proposal was found to roll back."
+                    )
+            elif "proposal_index" in body_data:
+                try:
+                    idx = int(body_data["proposal_index"])
+                except (ValueError, TypeError):
+                    return self._error_response(400, "Invalid proposal_index format.")
+
+                if idx < 0:
+                    return self._error_response(404, "Matching applied fix proposal not found.")
+
+                applied_map = getattr(session, "_applied_source_indices", {})
+                matches_by_source = [
+                    p
+                    for p in reversed(session.applied_proposals)
+                    if isinstance(p, FixProposal) and applied_map.get(id(p)) == idx
+                ]
+                if len(matches_by_source) == 1:
+                    proposal = matches_by_source[0]
+                elif len(matches_by_source) > 1:
+                    return self._error_response(
+                        409,
+                        "Ambiguous proposal_index for rollback; specify file_path and rule_id.",
+                    )
+                elif (
+                    len(session.applied_proposals) == 1
+                    and idx == 0
+                    and isinstance(session.applied_proposals[0], FixProposal)
+                    and applied_map.get(id(session.applied_proposals[0])) is None
+                ):
+                    proposal = session.applied_proposals[0]
 
             if not proposal:
-                return self._error_response(404, "Matching fix proposal not found.")
+                return self._error_response(404, "Matching applied fix proposal not found.")
+
+            resolved_target = self.session_manager.safe_resolve_path(session, proposal.file_path)
+            if not resolved_target:
+                return self._error_response(403, "Access denied for rollback target.")
+            backup_path = resolved_target.with_suffix(resolved_target.suffix + ".bak")
+            if not backup_path.exists() or not backup_path.is_file():
+                return self._error_response(400, f"Backup file not found: {backup_path.name}")
+            if proposal.original_hash:
+                try:
+                    backup_content = backup_path.read_text(encoding="utf-8")
+                    if _hash_content(backup_content) != proposal.original_hash:
+                        return self._error_response(
+                            409,
+                            "Backup file hash does not match the selected applied fix proposal.",
+                        )
+                except OSError as exc:
+                    return self._error_response(500, f"Failed reading backup file: {exc}")
 
             result = rollback_fix(proposal, session.project_dir)
             if result.get("success"):
                 if proposal in session.applied_proposals:
                     session.applied_proposals.remove(proposal)
+                applied_map = getattr(session, "_applied_source_indices", None)
+                if isinstance(applied_map, dict):
+                    applied_map.pop(id(proposal), None)
                 session.analysis_cache = analyze_project(session.project_dir)
                 session.proposals_cache = generate_project_fix_proposals(
                     session.project_dir, session.analysis_cache
@@ -629,8 +826,9 @@ class APIHandler:
                     {
                         "success": True,
                         "result": result,
-                        "analysis": session.analysis_cache,
+                        "analysis": self._sanitize_analysis_for_response(session.analysis_cache),
                         "proposals": [p.to_dict() for p in session.proposals_cache],
+                        "applied_fixes": self._serialize_applied_fixes(session),
                     },
                 )
             else:
@@ -671,29 +869,10 @@ class APIHandler:
                     session.project_dir, analysis
                 )
 
-            proposal: FixProposal | None = None
-            if "proposal_index" in body_data:
-                try:
-                    idx = int(body_data["proposal_index"])
-                    if 0 <= idx < len(session.proposals_cache):
-                        proposal = session.proposals_cache[idx]
-                except (ValueError, TypeError):
-                    return self._error_response(400, "Invalid proposal_index format.")
-            elif "file_path" in body_data and "rule_id" in body_data:
-                fp = str(body_data["file_path"]).replace("\\", "/")
-                rid = body_data["rule_id"]
-                ln = body_data.get("line_number")
-                for p in session.proposals_cache:
-                    if (
-                        p.file_path.replace("\\", "/") == fp
-                        and p.rule_id == rid
-                        and (ln is None or p.line_number == ln)
-                    ):
-                        proposal = p
-                        break
-
-            if not proposal:
-                return self._error_response(404, "Matching fix proposal not found.")
+            proposal, _, resolve_err = self._resolve_cached_proposal(session, body_data)
+            if resolve_err is not None:
+                return resolve_err
+            assert proposal is not None
 
             timeout_seconds = float(body_data.get("timeout_seconds", 10.0))
             timeout_seconds = max(1.0, min(timeout_seconds, 60.0))

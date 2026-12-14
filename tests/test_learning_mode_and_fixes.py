@@ -25,6 +25,7 @@ import unittest
 import zipfile
 
 from backend.api_handler import APIHandler
+from backend.fix_preview import generate_fix_proposal
 from backend.pedagogy_engine import get_supported_rules
 from backend.session_manager import SessionManager
 
@@ -344,6 +345,222 @@ class TestFixApplicationAndRollback(unittest.TestCase):
         self.assertEqual(st, 400)
         err = json.loads(b.decode("utf-8"))["error"]
         self.assertIn("stale", err.lower())
+
+    def test_rollback_targets_exact_applied_proposal_only(self) -> None:
+        """Verify rollback refuses mismatched indices/files/rules and targets the exact applied fix."""
+        zip_bytes = _create_zip(
+            {
+                "a.py": "def check(x):\n    if x is 42:\n        return True\n",
+                "b.py": (
+                    "import os\n"
+                    "def run():\n"
+                    "    try:\n"
+                    "        return 1\n"
+                    "    except:\n"
+                    "        return 0\n"
+                ),
+            }
+        )
+        st, _, body = self.api.dispatch("POST", "/api/upload", {}, zip_bytes)
+        self.assertEqual(st, 201)
+        upload_data = json.loads(body.decode("utf-8"))
+        session_id = upload_data["session_id"]
+        csrf_token = upload_data["csrf_token"]
+
+        proposals = upload_data["proposals"]
+        b_bare_idx = next(
+            i
+            for i, p in enumerate(proposals)
+            if p["file_path"] == "b.py" and p["rule_id"] == "bare-except"
+        )
+        b_bare = proposals[b_bare_idx]
+
+        # Mismatched identity during apply (index 0 paired with another file) must be rejected
+        other_fp = "a.py" if proposals[0]["file_path"] != "a.py" else "b.py"
+        st_bad_apply, _, _ = self.api.dispatch(
+            "POST",
+            f"/api/project/{session_id}/fix/apply",
+            {"X-CSRF-Token": csrf_token},
+            json.dumps(
+                {
+                    "proposal_index": 0,
+                    "file_path": other_fp,
+                    "rule_id": b_bare["rule_id"],
+                    "confirm": True,
+                }
+            ).encode("utf-8"),
+        )
+        self.assertEqual(st_bad_apply, 409)
+
+        # Apply specifically b.py's bare-except proposal
+        st_apply, _, apply_body = self.api.dispatch(
+            "POST",
+            f"/api/project/{session_id}/fix/apply",
+            {"X-CSRF-Token": csrf_token},
+            json.dumps(
+                {
+                    "proposal_index": b_bare_idx,
+                    "file_path": b_bare["file_path"],
+                    "rule_id": b_bare["rule_id"],
+                    "line_number": b_bare["line_number"],
+                    "original_hash": b_bare["original_hash"],
+                    "confirm": True,
+                }
+            ).encode("utf-8"),
+        )
+        self.assertEqual(st_apply, 200)
+        apply_data = json.loads(apply_body.decode("utf-8"))
+        self.assertEqual(len(apply_data["applied_fixes"]), 1)
+        self.assertEqual(apply_data["applied_fixes"][0]["file_path"], "b.py")
+        self.assertEqual(apply_data["applied_fixes"][0]["rule_id"], "bare-except")
+
+        session = self.manager.get_session(session_id)
+        assert session is not None
+        self.assertIn("except Exception:", (session.project_dir / "b.py").read_text(encoding="utf-8"))
+
+        # Legacy bare index 0 must NOT hijack b.py's applied fix when b.py was applied from another index
+        if b_bare_idx != 0:
+            st_wrong_idx, _, _ = self.api.dispatch(
+                "POST",
+                f"/api/project/{session_id}/fix/rollback",
+                {"X-CSRF-Token": csrf_token},
+                json.dumps({"proposal_index": 0}).encode("utf-8"),
+            )
+            self.assertEqual(st_wrong_idx, 404)
+            self.assertIn("except Exception:", (session.project_dir / "b.py").read_text(encoding="utf-8"))
+
+        # Requesting rollback for a.py must be rejected and leave b.py fixed
+        st_wrong_file, _, _ = self.api.dispatch(
+            "POST",
+            f"/api/project/{session_id}/fix/rollback",
+            {"X-CSRF-Token": csrf_token},
+            json.dumps({"file_path": "a.py", "rule_id": "is-literal"}).encode("utf-8"),
+        )
+        self.assertEqual(st_wrong_file, 404)
+        self.assertIn("except Exception:", (session.project_dir / "b.py").read_text(encoding="utf-8"))
+
+        # Requesting rollback for a different rule on b.py must be rejected with 409
+        st_wrong_rule, _, _ = self.api.dispatch(
+            "POST",
+            f"/api/project/{session_id}/fix/rollback",
+            {"X-CSRF-Token": csrf_token},
+            json.dumps({"file_path": "b.py", "rule_id": "unused-import"}).encode("utf-8"),
+        )
+        self.assertEqual(st_wrong_rule, 409)
+        self.assertIn("except Exception:", (session.project_dir / "b.py").read_text(encoding="utf-8"))
+
+        # Exact rollback succeeds and clears applied_fixes
+        st_rb, _, rb_body = self.api.dispatch(
+            "POST",
+            f"/api/project/{session_id}/fix/rollback",
+            {"X-CSRF-Token": csrf_token},
+            json.dumps(
+                {
+                    "file_path": "b.py",
+                    "rule_id": "bare-except",
+                    "line_number": b_bare["line_number"],
+                    "original_hash": b_bare["original_hash"],
+                }
+            ).encode("utf-8"),
+        )
+        self.assertEqual(st_rb, 200)
+        rb_data = json.loads(rb_body.decode("utf-8"))
+        self.assertEqual(rb_data["applied_fixes"], [])
+        self.assertIn("except:", (session.project_dir / "b.py").read_text(encoding="utf-8"))
+
+    def test_fix_proposal_and_api_never_expose_raw_secrets(self) -> None:
+        """Verify FixProposal.to_dict() and API endpoints redact secrets while preserving safe fixes."""
+        github_token = "ghp_" + "987654321098765432109876543210987654"
+        code = (
+            f"TOKEN = '{github_token}'\n"
+            "def safe_run():\n"
+            "    try:\n"
+            "        x = TOKEN\n"
+            "    except:\n"
+            "        return None\n"
+        )
+        tmp_dir = tempfile.mkdtemp()
+        try:
+            (Path(tmp_dir) / "secret_mod.py").write_text(code, encoding="utf-8")
+            direct_prop = generate_fix_proposal(
+                {"file_name": "secret_mod.py", "line_number": 5, "rule_id": "bare-except"},
+                tmp_dir,
+            )
+            prop_dict = direct_prop.to_dict()
+            self.assertNotIn("suggested_full_code", prop_dict)
+            self.assertNotIn(github_token, json.dumps(prop_dict))
+            self.assertIn(github_token, direct_prop.suggested_full_code or "")
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
+        zip_bytes = _create_zip({"secret_mod.py": code})
+        st, _, upload_body = self.api.dispatch("POST", "/api/upload", {}, zip_bytes)
+        self.assertEqual(st, 201)
+        upload_text = upload_body.decode("utf-8")
+        self.assertNotIn(github_token, upload_text)
+        upload_data = json.loads(upload_text)
+        session_id = upload_data["session_id"]
+        csrf_token = upload_data["csrf_token"]
+
+        bare_prop = next(p for p in upload_data["proposals"] if p["rule_id"] == "bare-except")
+        self.assertNotIn("suggested_full_code", bare_prop)
+
+        # GET /fixes, /analysis, and /file must also never expose raw secrets
+        for route in (
+            f"/api/project/{session_id}/fixes",
+            f"/api/project/{session_id}/analysis",
+            f"/api/project/{session_id}/file?path=secret_mod.py",
+        ):
+            r_st, _, r_body = self.api.dispatch("GET", route, {}, b"")
+            self.assertEqual(r_st, 200)
+            self.assertNotIn(github_token, r_body.decode("utf-8"))
+
+        file_data = json.loads(
+            self.api.dispatch("GET", f"/api/project/{session_id}/file?path=secret_mod.py", {}, b"")[2].decode("utf-8")
+        )
+        self.assertTrue(file_data.get("secrets_redacted"))
+
+        # Apply fix and verify safe fix still works without corrupting the secret on disk, and response stays clean
+        st_apply, _, apply_body = self.api.dispatch(
+            "POST",
+            f"/api/project/{session_id}/fix/apply",
+            {"X-CSRF-Token": csrf_token},
+            json.dumps(
+                {
+                    "file_path": "secret_mod.py",
+                    "rule_id": "bare-except",
+                    "line_number": bare_prop["line_number"],
+                    "original_hash": bare_prop["original_hash"],
+                    "confirm": True,
+                }
+            ).encode("utf-8"),
+        )
+        self.assertEqual(st_apply, 200)
+        self.assertNotIn(github_token, apply_body.decode("utf-8"))
+
+        session = self.manager.get_session(session_id)
+        assert session is not None
+        updated_disk = (session.project_dir / "secret_mod.py").read_text(encoding="utf-8")
+        self.assertIn("except Exception:", updated_disk)
+        self.assertIn(github_token, updated_disk)
+
+        # Rollback response must also never leak the secret while restoring original file
+        st_rb, _, rb_body = self.api.dispatch(
+            "POST",
+            f"/api/project/{session_id}/fix/rollback",
+            {"X-CSRF-Token": csrf_token},
+            json.dumps(
+                {
+                    "file_path": "secret_mod.py",
+                    "rule_id": "bare-except",
+                    "line_number": bare_prop["line_number"],
+                    "original_hash": bare_prop["original_hash"],
+                }
+            ).encode("utf-8"),
+        )
+        self.assertEqual(st_rb, 200)
+        self.assertNotIn(github_token, rb_body.decode("utf-8"))
+        self.assertIn("except:", (session.project_dir / "secret_mod.py").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
